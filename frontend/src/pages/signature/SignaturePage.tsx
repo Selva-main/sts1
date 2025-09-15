@@ -1,0 +1,1 @@
+import React from 'react'; import { Typography, Box } from '@mui/material'; const SignaturePage: React.FC = () => { return ( <Box> <Typography variant="h4" gutterBottom>SignaturePage</Typography> <Typography>This page is under development...</Typography> </Box> ); }; export default SignaturePage;

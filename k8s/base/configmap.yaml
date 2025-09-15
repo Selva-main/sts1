@@ -1,0 +1,48 @@
+# ConfigMap for STS1 Platform
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sts1-config
+  namespace: sts1
+  labels:
+    app: sts1-platform
+data:
+  NODE_ENV: "production"
+  PORT: "3000"
+  LOG_LEVEL: "info"
+  CORS_ORIGIN: "https://app.yourdomain.com"
+  AWS_REGION: "ap-south-1"
+  RATE_LIMIT_WINDOW_MS: "900000"
+  RATE_LIMIT_MAX_REQUESTS: "100"
+  MAX_FILE_SIZE: "50MB"
+  ALLOWED_FILE_TYPES: "pdf,docx,doc,txt"
+  BCRYPT_ROUNDS: "12"
+  JWT_EXPIRES_IN: "15m"
+  JWT_REFRESH_EXPIRES_IN: "7d"
+  ENCRYPTION_ALGORITHM: "aes-256-gcm"
+  EMAIL_HOST: "smtp.gmail.com"
+  EMAIL_PORT: "587"
+  EMAIL_SECURE: "false"
+  WEBHOOK_TIMEOUT: "30000"
+  LOG_MAX_SIZE: "10MB"
+  LOG_MAX_FILES: "5"
+  PROMETHEUS_ENABLED: "true"
+  METRICS_PORT: "9464"
+  BACKUP_ENABLED: "true"
+  BACKUP_RETENTION_DAYS: "30"
+  DEBUG: "false"
+  MOCK_COMPLIANCE_APIS: "false"
+  SKIP_EMAIL_VERIFICATION: "false"
+
+---
+# Frontend ConfigMap
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sts1-frontend-config
+  namespace: sts1
+  labels:
+    app: sts1-frontend
+data:
+  REACT_APP_API_URL: "https://api.yourdomain.com/api"
+  REACT_APP_WS_URL: "https://api.yourdomain.com"

@@ -1,0 +1,178 @@
+# Backend API Deployment for STS1 Platform
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sts1-backend
+  namespace: sts1
+  labels:
+    app: sts1-backend
+    component: api
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: sts1-backend
+  template:
+    metadata:
+      labels:
+        app: sts1-backend
+        component: api
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        fsGroup: 1001
+      containers:
+      - name: backend
+        image: sts1/backend:latest
+        ports:
+        - containerPort: 3000
+          name: http
+        - containerPort: 9464
+          name: metrics
+        envFrom:
+        - configMapRef:
+            name: sts1-config
+        - secretRef:
+            name: sts1-secrets
+        volumeMounts:
+        - name: uploads
+          mountPath: /app/uploads
+        - name: logs
+          mountPath: /app/logs
+        - name: certificates
+          mountPath: /app/certificates
+          readOnly: true
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "250m"
+          limits:
+            memory: "1Gi"
+            cpu: "500m"
+        livenessProbe:
+          httpGet:
+            path: /api/health
+            port: 3000
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /api/health/ready
+            port: 3000
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+        startupProbe:
+          httpGet:
+            path: /api/health
+            port: 3000
+          initialDelaySeconds: 10
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 30
+      volumes:
+      - name: uploads
+        persistentVolumeClaim:
+          claimName: sts1-uploads-pvc
+      - name: logs
+        persistentVolumeClaim:
+          claimName: sts1-logs-pvc
+      - name: certificates
+        secret:
+          secretName: sts1-certificates
+          defaultMode: 0400
+      initContainers:
+      - name: db-migration
+        image: sts1/backend:latest
+        command: ["npm", "run", "migrate"]
+        envFrom:
+        - configMapRef:
+            name: sts1-config
+        - secretRef:
+            name: sts1-secrets
+
+---
+# Backend Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: sts1-backend
+  namespace: sts1
+  labels:
+    app: sts1-backend
+    component: api
+spec:
+  ports:
+  - port: 3000
+    targetPort: 3000
+    name: http
+  - port: 9464
+    targetPort: 9464
+    name: metrics
+  selector:
+    app: sts1-backend
+  type: ClusterIP
+
+---
+# Backend HPA
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: sts1-backend-hpa
+  namespace: sts1
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: sts1-backend
+  minReplicas: 3
+  maxReplicas: 10
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 70
+  - type: Resource
+    resource:
+      name: memory
+      target:
+        type: Utilization
+        averageUtilization: 80
+
+---
+# Uploads PVC
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: sts1-uploads-pvc
+  namespace: sts1
+  labels:
+    app: sts1-backend
+spec:
+  accessModes:
+  - ReadWriteMany
+  resources:
+    requests:
+      storage: 50Gi
+
+---
+# Logs PVC
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: sts1-logs-pvc
+  namespace: sts1
+  labels:
+    app: sts1-backend
+spec:
+  accessModes:
+  - ReadWriteMany
+  resources:
+    requests:
+      storage: 10Gi

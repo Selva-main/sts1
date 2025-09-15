@@ -1,0 +1,1 @@
+import React from 'react'; import { Typography, Box } from '@mui/material'; const NotFoundPage: React.FC = () => { return ( <Box> <Typography variant="h4" gutterBottom>NotFoundPage</Typography> <Typography>This page is under development...</Typography> </Box> ); }; export default NotFoundPage;

@@ -1,0 +1,11 @@
+# Kubernetes Namespace for STS1 Platform
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: sts1
+  labels:
+    name: sts1
+    app: sts1-platform
+    version: v1.0.0
+  annotations:
+    description: "STS1 Digital Signature Platform with Indian Compliance"
