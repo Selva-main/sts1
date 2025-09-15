@@ -20,6 +20,7 @@ const config = require('./config');
 const logger = require('./utils/logger');
 const database = require('./config/database');
 const redisClient = require('./config/redis');
+const firebaseConfig = require('./config/firebase');
 const { errorHandler, notFoundHandler } = require('./middleware/errorHandler');
 const { requestLogger } = require('./middleware/requestLogger');
 const { securityHeaders } = require('./middleware/security');
@@ -48,6 +49,9 @@ class STS1Server {
       // Initialize Redis connection
       await this.initializeRedis();
       
+      // Initialize Firebase
+      await this.initializeFirebase();
+      
       // Setup Express app
       this.setupMiddleware();
       this.setupRoutes();
@@ -69,6 +73,16 @@ class STS1Server {
       logger.info('Database connection established');
     } catch (error) {
       logger.error('Database connection failed:', error);
+      throw error;
+    }
+  }
+
+  async initializeFirebase() {
+    try {
+      firebaseConfig.initialize();
+      logger.info('Firebase Admin SDK initialized');
+    } catch (error) {
+      logger.error('Firebase initialization failed:', error);
       throw error;
     }
   }

@@ -25,6 +25,12 @@ import LoadingSpinner from './components/LoadingSpinner';
 import PrivateRoute from './components/PrivateRoute';
 import Layout from './components/Layout';
 
+// Firebase Authentication Components
+import { FirebaseAuthProvider } from './contexts/FirebaseAuthContext';
+import FirebaseLogin from './components/auth/FirebaseLogin';
+import FirebaseRegister from './components/auth/FirebaseRegister';
+import FirebaseProtectedRoute from './components/auth/FirebaseProtectedRoute';
+
 // Pages (lazy loaded for code splitting)
 const LoginPage = React.lazy(() => import('./pages/auth/LoginPage'));
 const RegisterPage = React.lazy(() => import('./pages/auth/RegisterPage'));
@@ -68,11 +74,12 @@ function App() {
       <HelmetProvider>
         <Provider store={store}>
           <QueryClientProvider client={queryClient}>
-            <ThemeProvider theme={theme}>
-              <CssBaseline />
-              <Router>
-                <AppContent />
-              </Router>
+            <FirebaseAuthProvider>
+              <ThemeProvider theme={theme}>
+                <CssBaseline />
+                <Router>
+                  <AppContent />
+                </Router>
               <ToastContainer
                 position="top-right"
                 autoClose={5000}
@@ -88,7 +95,8 @@ function App() {
               {process.env.NODE_ENV === 'development' && (
                 <ReactQueryDevtools initialIsOpen={false} />
               )}
-            </ThemeProvider>
+              </ThemeProvider>
+            </FirebaseAuthProvider>
           </QueryClientProvider>
         </Provider>
       </HelmetProvider>
@@ -137,7 +145,7 @@ function AppContent() {
   return (
     <Suspense fallback={<LoadingSpinner />}>
       <Routes>
-        {/* Public routes */}
+        {/* Public routes - Traditional Authentication */}
         <Route
           path="/login"
           element={
@@ -151,7 +159,17 @@ function AppContent() {
           }
         />
 
-        {/* Protected routes */}
+        {/* Public routes - Firebase Authentication */}
+        <Route
+          path="/firebase-login"
+          element={<FirebaseLogin />}
+        />
+        <Route
+          path="/firebase-register"
+          element={<FirebaseRegister />}
+        />
+
+        {/* Protected routes - Traditional Authentication */}
         <Route
           path="/"
           element={
@@ -174,6 +192,33 @@ function AppContent() {
               <PrivateRoute requiredRole="admin">
                 <AdminPage />
               </PrivateRoute>
+            }
+          />
+        </Route>
+
+        {/* Protected routes - Firebase Authentication */}
+        <Route
+          path="/firebase/*"
+          element={
+            <FirebaseProtectedRoute>
+              <Layout />
+            </FirebaseProtectedRoute>
+          }
+        >
+          <Route index element={<Navigate to="/firebase/dashboard" replace />} />
+          <Route path="dashboard" element={<DashboardPage />} />
+          <Route path="documents" element={<DocumentsPage />} />
+          <Route path="documents/:id" element={<DocumentViewPage />} />
+          <Route path="profile" element={<ProfilePage />} />
+          <Route path="compliance" element={<CompliancePage />} />
+          
+          {/* Admin routes */}
+          <Route
+            path="admin/*"
+            element={
+              <FirebaseProtectedRoute requiredRoles={['admin']}>
+                <AdminPage />
+              </FirebaseProtectedRoute>
             }
           />
         </Route>

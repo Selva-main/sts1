@@ -30,73 +30,122 @@ router.get('/status', (req, res) => {
   });
 });
 
-// Authentication routes (public)
-router.post('/auth/register', (req, res) => {
-  // TODO: Implement user registration
-  res.json({ 
-    success: true, 
-    message: 'User registration endpoint',
-    data: { userId: 'mock-user-id' }
-  });
-});
+// Import authentication controllers
+const authController = require('../controllers/authController');
+const firebaseAuthRoutes = require('./firebaseAuth');
+const { body, validationResult } = require('express-validator');
 
-router.post('/auth/login', (req, res) => {
-  // TODO: Implement user login
-  res.json({ 
-    success: true, 
-    message: 'User login endpoint',
-    data: { 
-      token: 'mock-jwt-token',
-      refreshToken: 'mock-refresh-token',
-      user: {
-        id: 'mock-user-id',
-        email: 'user@example.com',
-        role: 'member'
+// Validation middleware
+const validateRequest = (req, res, next) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    return res.status(400).json({ 
+      success: false,
+      error: {
+        message: 'Validation failed',
+        details: errors.array()
       }
-    }
-  });
-});
+    });
+  }
+  next();
+};
 
-router.post('/auth/refresh', (req, res) => {
-  // TODO: Implement token refresh
-  res.json({ 
-    success: true, 
-    message: 'Token refresh endpoint',
-    data: { token: 'new-mock-jwt-token' }
-  });
-});
+// Firebase Authentication routes (public)
+router.use('/firebase-auth', firebaseAuthRoutes);
 
-router.post('/auth/logout', authenticate, (req, res) => {
-  // TODO: Implement user logout
-  res.json({ 
-    success: true, 
-    message: 'User logged out successfully' 
-  });
-});
+// Traditional Authentication routes (public)
+router.post('/auth/register', 
+  authController.registerLimiter,
+  [
+    body('email').isEmail().normalizeEmail(),
+    body('password').isLength({ min: 8 }),
+    body('firstName').trim().isLength({ min: 1 }),
+    body('lastName').trim().isLength({ min: 1 }),
+    body('phoneNumber').optional().isMobilePhone()
+  ], 
+  validateRequest,
+  authController.register
+);
+
+router.post('/auth/login', 
+  authController.loginLimiter,
+  [
+    body('email').isEmail().normalizeEmail(),
+    body('password').exists(),
+    body('twoFactorCode').optional().isLength({ min: 6, max: 6 })
+  ], 
+  validateRequest,
+  authController.login
+);
+
+router.post('/auth/refresh', 
+  [body('refreshToken').exists()],
+  validateRequest,
+  authController.refreshToken
+);
+
+router.post('/auth/logout', authenticate, authController.logout);
+
+// Email verification
+router.get('/auth/verify-email/:token', authController.verifyEmail);
+
+// Password reset
+router.post('/auth/forgot-password', 
+  [body('email').isEmail().normalizeEmail()],
+  validateRequest,
+  authController.forgotPassword
+);
+
+router.post('/auth/reset-password', 
+  [
+    body('token').exists(),
+    body('password').isLength({ min: 8 })
+  ],
+  validateRequest,
+  authController.resetPassword
+);
+
+// Two-Factor Authentication
+router.post('/auth/2fa/setup', authenticate, authController.setupTwoFactor);
+
+router.post('/auth/2fa/enable', 
+  authenticate,
+  [body('token').isLength({ min: 6, max: 6 })],
+  validateRequest,
+  authController.enableTwoFactor
+);
+
+router.post('/auth/2fa/disable', 
+  authenticate,
+  [body('password').exists()],
+  validateRequest,
+  authController.disableTwoFactor
+);
 
 // Protected routes (require authentication)
 router.use(authenticate);
 
 // User profile routes
-router.get('/profile', (req, res) => {
-  res.json({
-    success: true,
-    data: {
-      id: req.user.id,
-      email: req.user.email,
-      role: req.user.role,
-      organizationId: req.user.organizationId
-    }
-  });
-});
+router.get('/profile', authController.getProfile);
 
-router.put('/profile', (req, res) => {
-  // TODO: Implement profile update
-  res.json({ 
-    success: true, 
-    message: 'Profile updated successfully' 
-  });
-});
+router.put('/profile', 
+  [
+    body('firstName').optional().trim().isLength({ min: 1 }),
+    body('lastName').optional().trim().isLength({ min: 1 }),
+    body('phoneNumber').optional().isMobilePhone()
+  ],
+  validateRequest,
+  authController.updateProfile
+);
+
+router.post('/change-password', 
+  [
+    body('currentPassword').exists(),
+    body('newPassword').isLength({ min: 8 })
+  ],
+  validateRequest,
+  authController.changePassword
+);
 
 // Document management routes
 router.get('/documents', (req, res) => {
